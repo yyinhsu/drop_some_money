@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apparel Wishlist</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    .line-clamp-2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .line-clamp-1 { display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+    [x-cloak] { display: none !important; }
+    .modal-enter { animation: fadeIn .15s ease; }
+    @keyframes fadeIn { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
+    ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background:#f1f5f9; } ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:3px; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen" x-data="wishlistApp()" x-cloak>
+
+  <!-- ── HEADER ─────────────────────────────────────────────────────────── -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-4">
+
+        <!-- Logo -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+            </svg>
+          </div>
+          <span class="text-base font-semibold text-gray-900 hidden sm:block">Apparel Wishlist</span>
+        </div>
+
+        <!-- Search (centre) -->
+        <div class="relative flex-1 max-w-md hidden sm:block">
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input x-model="search" type="text" placeholder="Search by name or URL…"
+            class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- Right actions -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Notification bell -->
+          <div class="relative">
+            <button @click="showNotifications = !showNotifications; unreadCount = 0"
+              class="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg relative">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+              </svg>
+              <span x-show="unreadCount > 0"
+                class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center"
+                x-text="unreadCount > 9 ? '9+' : unreadCount"></span>
+            </button>
+
+            <!-- Notifications dropdown -->
+            <div x-show="showNotifications" @click.outside="showNotifications = false"
+              class="absolute right-0 mt-2 w-80 bg-white border border-gray-200 rounded-xl shadow-xl z-50 overflow-hidden">
+              <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                <span class="text-sm font-semibold text-gray-900">Notifications</span>
+                <button @click="showNotifications = false" class="text-gray-400 hover:text-gray-600">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="max-h-80 overflow-y-auto">
+                <template x-if="notifications.length === 0">
+                  <p class="text-center text-sm text-gray-400 py-8">No notifications yet</p>
+                </template>
+                <template x-for="n in notifications" :key="n.id">
+                  <div class="px-4 py-3 border-b border-gray-50 hover:bg-gray-50">
+                    <div class="flex items-start gap-2">
+                      <span :class="{
+                        'bg-green-100 text-green-600': n.notification_type === 'price_drop',
+                        'bg-blue-100 text-blue-600': n.notification_type === 'restock',
+                        'bg-indigo-100 text-indigo-600': n.notification_type === 'alert_price',
+                      }" class="shrink-0 mt-0.5 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold">
+                        <span x-text="n.notification_type === 'restock' ? '↑' : '↓'"></span>
+                      </span>
+                      <div class="min-w-0">
+                        <p class="text-xs text-gray-700 leading-snug line-clamp-2" x-text="n.message"></p>
+                        <p class="text-[11px] text-gray-400 mt-0.5" x-text="timeAgo(n.sent_at)"></p>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <button @click="showSettings = true" class="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </button>
+
+          <!-- Bulk add -->
+          <button @click="showBulkModal = true"
+            class="hidden sm:flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+            Bulk Add
+          </button>
+
+          <!-- Add single item -->
+          <button @click="showAddModal = true"
+            class="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            <span class="hidden sm:inline">Add Item</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN ───────────────────────────────────────────────────────────── -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- Stats row -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+      <div class="bg-white rounded-xl p-4 border border-gray-200">
+        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Total Items</p>
+        <p class="text-2xl font-bold text-gray-900 mt-1" x-text="items.length"></p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-gray-200">
+        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">On Sale</p>
+        <p class="text-2xl font-bold text-green-600 mt-1" x-text="onSaleCount"></p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-gray-200">
+        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">In Stock</p>
+        <p class="text-2xl font-bold text-blue-600 mt-1" x-text="inStockCount"></p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-gray-200">
+        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Out of Stock</p>
+        <p class="text-2xl font-bold text-red-500 mt-1" x-text="outOfStockCount"></p>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="flex flex-wrap items-center gap-2 mb-5">
+      <!-- Mobile search -->
+      <div class="relative flex-1 min-w-[180px] sm:hidden">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input x-model="search" type="text" placeholder="Search…"
+          class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <select x-model="filter"
+        class="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+        <option value="all">All Items</option>
+        <option value="in_stock">In Stock</option>
+        <option value="out_of_stock">Out of Stock</option>
+        <option value="on_sale">Price Dropped</option>
+        <option value="never_checked">Never Checked</option>
+      </select>
+
+      <select x-model="sortBy"
+        class="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+        <option value="added">Recently Added</option>
+        <option value="name">Name A–Z</option>
+        <option value="price_asc">Price: Low → High</option>
+        <option value="price_desc">Price: High → Low</option>
+        <option value="price_drop">Biggest Drop %</option>
+        <option value="last_checked">Last Checked</option>
+      </select>
+
+      <div class="ml-auto flex border border-gray-300 rounded-lg overflow-hidden">
+        <button @click="view = 'grid'"
+          :class="view === 'grid' ? 'bg-indigo-50 text-indigo-600' : 'text-gray-500 bg-white'"
+          class="p-2 hover:bg-gray-50 transition-colors">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M1 2.5A1.5 1.5 0 012.5 1h3A1.5 1.5 0 017 2.5v3A1.5 1.5 0 015.5 7h-3A1.5 1.5 0 011 5.5v-3zm8 0A1.5 1.5 0 0110.5 1h3A1.5 1.5 0 0115 2.5v3A1.5 1.5 0 0113.5 7h-3A1.5 1.5 0 019 5.5v-3zm-8 8A1.5 1.5 0 012.5 9h3A1.5 1.5 0 017 10.5v3A1.5 1.5 0 015.5 15h-3A1.5 1.5 0 011 13.5v-3zm8 0A1.5 1.5 0 0110.5 9h3a1.5 1.5 0 011.5 1.5v3a1.5 1.5 0 01-1.5 1.5h-3A1.5 1.5 0 019 13.5v-3z"/>
+          </svg>
+        </button>
+        <button @click="view = 'list'"
+          :class="view === 'list' ? 'bg-indigo-50 text-indigo-600' : 'text-gray-500 bg-white'"
+          class="p-2 hover:bg-gray-50 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div x-show="loading" class="flex justify-center py-16">
+      <div class="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+    </div>
+
+    <!-- Empty state -->
+    <div x-show="!loading && filteredItems.length === 0" class="text-center py-20">
+      <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+            d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+        </svg>
+      </div>
+      <h3 class="text-base font-semibold text-gray-900 mb-1">
+        <span x-show="search || filter !== 'all'">No items match your filters</span>
+        <span x-show="!search && filter === 'all'">Your wishlist is empty</span>
+      </h3>
+      <p class="text-sm text-gray-500 mb-5">Add apparel items you want to track by URL</p>
+      <button @click="showAddModal = true"
+        class="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+        Add Your First Item
+      </button>
+    </div>
+
+    <!-- ── GRID VIEW ──────────────────────────────────────────────────── -->
+    <div x-show="!loading && view === 'grid' && filteredItems.length > 0"
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <template x-for="item in filteredItems" :key="item.id">
+        <div class="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition-all duration-200 flex flex-col">
+
+          <!-- Image area -->
+          <div class="relative aspect-[4/3] bg-gray-100 overflow-hidden">
+            <img x-show="item.image_url" :src="item.image_url" :alt="item.name || ''"
+              class="w-full h-full object-cover"
+              @error="$event.target.closest('.relative').querySelector('.placeholder').style.display='flex'; $event.target.style.display='none'" />
+            <div class="placeholder w-full h-full items-center justify-center hidden">
+              <svg class="w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1"
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+              </svg>
+            </div>
+            <div x-show="!item.image_url" class="absolute inset-0 flex items-center justify-center">
+              <svg class="w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1"
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+              </svg>
+            </div>
+            <!-- Stock badge -->
+            <div class="absolute top-2 right-2">
+              <span x-show="item.in_stock === true"
+                class="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-medium rounded-full">In Stock</span>
+              <span x-show="item.in_stock === false"
+                class="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded-full">Out of Stock</span>
+            </div>
+            <!-- Price-drop badge -->
+            <div x-show="getPriceDropPct(item) > 0" class="absolute top-2 left-2">
+              <span class="px-2 py-0.5 bg-green-600 text-white text-xs font-semibold rounded-full"
+                x-text="'-' + getPriceDropPct(item) + '%'"></span>
+            </div>
+          </div>
+
+          <!-- Info -->
+          <div class="p-3.5 flex flex-col flex-1">
+            <h3 class="text-sm font-medium text-gray-900 line-clamp-2 mb-0.5"
+              x-text="item.name || 'Unnamed Product'"></h3>
+            <a :href="item.url" target="_blank" rel="noopener"
+              class="text-xs text-indigo-500 hover:text-indigo-700 line-clamp-1 mb-3"
+              x-text="getDomain(item.url)"></a>
+
+            <!-- Price block -->
+            <div class="mb-3 flex-1">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-xl font-bold text-gray-900"
+                  x-text="fmtPrice(item.current_price, item.current_currency)"></span>
+              </div>
+              <div x-show="item.price_count > 1" class="flex items-center gap-2 mt-1">
+                <span class="text-xs text-gray-500">
+                  Min: <span class="font-semibold text-green-600" x-text="fmtPrice(item.min_price, item.current_currency)"></span>
+                </span>
+                <span class="text-gray-300 text-xs">|</span>
+                <span class="text-xs text-gray-500">
+                  Max: <span class="font-medium" x-text="fmtPrice(item.max_price, item.current_currency)"></span>
+                </span>
+              </div>
+              <div x-show="item.alert_price" class="text-xs text-gray-400 mt-1">
+                Target: <span class="text-indigo-500 font-medium"
+                  x-text="fmtPrice(item.alert_price, item.current_currency)"></span>
+              </div>
+            </div>
+
+            <p class="text-xs text-gray-400 mb-3"
+              x-text="item.last_checked ? 'Checked ' + timeAgo(item.last_checked) : 'Never checked'"></p>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-1.5">
+              <button @click="openDetail(item)"
+                class="flex-1 py-1.5 text-xs font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors">
+                History
+              </button>
+              <button @click="checkNow(item)" :disabled="item.checking"
+                class="flex-1 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-40">
+                <span x-show="!item.checking">Check Now</span>
+                <span x-show="item.checking">…</span>
+              </button>
+              <button @click="deleteItem(item)"
+                class="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ── LIST VIEW ──────────────────────────────────────────────────── -->
+    <div x-show="!loading && view === 'list' && filteredItems.length > 0"
+      class="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-200">
+          <tr>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide w-8"></th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Product</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Current</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Min</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Max</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Stock</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Checked</th>
+            <th class="px-4 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <template x-for="item in filteredItems" :key="item.id">
+            <tr class="hover:bg-gray-50 transition-colors">
+              <td class="px-4 py-3">
+                <img x-show="item.image_url" :src="item.image_url"
+                  class="w-9 h-9 rounded-lg object-cover bg-gray-100"
+                  @error="$event.target.style.display='none'" />
+                <div x-show="!item.image_url" class="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center">
+                  <svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14"/>
+                  </svg>
+                </div>
+              </td>
+              <td class="px-4 py-3 max-w-[220px]">
+                <p class="font-medium text-gray-900 line-clamp-1" x-text="item.name || 'Unnamed'"></p>
+                <a :href="item.url" target="_blank" rel="noopener"
+                  class="text-xs text-indigo-500 hover:underline line-clamp-1" x-text="getDomain(item.url)"></a>
+              </td>
+              <td class="px-4 py-3 text-right font-semibold text-gray-900 whitespace-nowrap">
+                <span x-text="fmtPrice(item.current_price, item.current_currency)"></span>
+                <span x-show="getPriceDropPct(item) > 0"
+                  class="ml-1 text-xs text-green-600 font-normal"
+                  x-text="'-' + getPriceDropPct(item) + '%'"></span>
+              </td>
+              <td class="px-4 py-3 text-right text-green-600 font-medium whitespace-nowrap"
+                x-text="fmtPrice(item.min_price, item.current_currency)"></td>
+              <td class="px-4 py-3 text-right text-gray-600 whitespace-nowrap"
+                x-text="fmtPrice(item.max_price, item.current_currency)"></td>
+              <td class="px-4 py-3 text-center">
+                <span x-show="item.in_stock === true"
+                  class="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-medium rounded-full">In Stock</span>
+                <span x-show="item.in_stock === false"
+                  class="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded-full">Out of Stock</span>
+                <span x-show="item.in_stock === null" class="text-gray-300">—</span>
+              </td>
+              <td class="px-4 py-3 text-right text-xs text-gray-400 whitespace-nowrap"
+                x-text="item.last_checked ? timeAgo(item.last_checked) : 'Never'"></td>
+              <td class="px-4 py-3">
+                <div class="flex items-center justify-end gap-1">
+                  <button @click="openDetail(item)"
+                    class="px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-50 rounded-md font-medium">History</button>
+                  <button @click="checkNow(item)" :disabled="item.checking"
+                    class="px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded-md disabled:opacity-40">
+                    <span x-show="!item.checking">Check</span>
+                    <span x-show="item.checking">…</span>
+                  </button>
+                  <button @click="deleteItem(item)"
+                    class="px-2 py-1 text-xs text-red-500 hover:bg-red-50 rounded-md">Delete</button>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <p x-show="!loading && filteredItems.length > 0" class="text-xs text-gray-400 mt-4 text-right"
+      x-text="filteredItems.length + ' item' + (filteredItems.length !== 1 ? 's' : '')"></p>
+  </main>
+
+
+  <!-- ================================================================== -->
+  <!-- MODAL: Add Item                                                     -->
+  <!-- ================================================================== -->
+  <div x-show="showAddModal" class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    @keydown.escape.window="showAddModal = false">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="showAddModal = false"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg modal-enter overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-semibold text-gray-900">Add Wishlist Item</h2>
+        <button @click="showAddModal = false" class="text-gray-400 hover:text-gray-600 p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form @submit.prevent="addItem()" class="px-6 py-5 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Product URL <span class="text-red-500">*</span></label>
+          <input x-model="newItem.url" type="url" required placeholder="https://www.store.com/product/..."
+            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Name <span class="text-gray-400 font-normal">(auto-filled on first check)</span></label>
+          <input x-model="newItem.name" type="text" placeholder="Optional — leave blank to auto-detect"
+            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Alert Price</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+              <input x-model.number="newItem.alert_price" type="number" step="0.01" min="0" placeholder="Notify below this"
+                class="w-full pl-6 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Drop threshold</label>
+            <div class="relative">
+              <input x-model.number="newItem.price_drop_threshold_pct" type="number" step="1" min="1" max="100"
+                class="w-full pr-7 pl-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">%</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Check every (hours)</label>
+          <input x-model.number="newItem.check_interval_hours" type="number" min="1" max="168"
+            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="flex items-center gap-4">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" x-model="newItem.notify_on_price_drop" class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span class="text-xs text-gray-700">Notify on price drop</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" x-model="newItem.notify_on_restock" class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span class="text-xs text-gray-700">Notify on restock</span>
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Notes</label>
+          <textarea x-model="newItem.notes" rows="2" placeholder="Size, colour, etc."
+            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" @click="showAddModal = false; resetNewItem()"
+            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+            Cancel
+          </button>
+          <button type="submit" :disabled="adding || !newItem.url"
+            class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50">
+            <span x-show="!adding">Add &amp; Check Price</span>
+            <span x-show="adding">Adding…</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ================================================================== -->
+  <!-- MODAL: Bulk Add                                                     -->
+  <!-- ================================================================== -->
+  <div x-show="showBulkModal" class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    @keydown.escape.window="showBulkModal = false">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="showBulkModal = false"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg modal-enter">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-semibold text-gray-900">Bulk Add Items</h2>
+        <button @click="showBulkModal = false" class="text-gray-400 hover:text-gray-600 p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 space-y-4">
+        <p class="text-sm text-gray-600">Paste one product URL per line. Supports 100+ items at once.</p>
+        <textarea x-model="bulkUrls" rows="10"
+          placeholder="https://www.zara.com/product/...&#10;https://www.hm.com/product/...&#10;https://www.uniqlo.com/product/..."
+          class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono resize-none">
+        </textarea>
+        <p class="text-xs text-gray-400"
+          x-text="bulkUrls.split('\n').filter(u => u.trim()).length + ' URL(s) detected'"></p>
+
+        <div class="flex justify-end gap-2">
+          <button @click="showBulkModal = false; bulkUrls = ''"
+            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+            Cancel
+          </button>
+          <button @click="bulkAdd()" :disabled="bulkAdding || !bulkUrls.trim()"
+            class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50">
+            <span x-show="!bulkAdding">Add All</span>
+            <span x-show="bulkAdding">Adding…</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================================================================== -->
+  <!-- MODAL: Item Detail / Price History                                  -->
+  <!-- ================================================================== -->
+  <div x-show="showDetailModal && selectedItem" class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    @keydown.escape.window="closeDetail()">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="closeDetail()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col modal-enter">
+
+      <!-- Header -->
+      <div class="flex items-start justify-between px-6 py-4 border-b border-gray-100 gap-3">
+        <div class="min-w-0">
+          <h2 class="text-base font-semibold text-gray-900 line-clamp-1"
+            x-text="selectedItem?.name || 'Product Detail'"></h2>
+          <a :href="selectedItem?.url" target="_blank" rel="noopener"
+            class="text-xs text-indigo-500 hover:underline line-clamp-1"
+            x-text="selectedItem?.url"></a>
+        </div>
+        <button @click="closeDetail()" class="shrink-0 text-gray-400 hover:text-gray-600 p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Body (scrollable) -->
+      <div class="overflow-y-auto flex-1 px-6 py-5 space-y-5">
+
+        <!-- Price snapshot -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-gray-50 rounded-xl p-3 text-center">
+            <p class="text-xs text-gray-500 mb-1">Current</p>
+            <p class="text-lg font-bold text-gray-900"
+              x-text="fmtPrice(selectedItem?.current_price, selectedItem?.current_currency)"></p>
+          </div>
+          <div class="bg-green-50 rounded-xl p-3 text-center">
+            <p class="text-xs text-gray-500 mb-1">All-Time Low</p>
+            <p class="text-lg font-bold text-green-600"
+              x-text="fmtPrice(selectedItem?.min_price, selectedItem?.current_currency)"></p>
+          </div>
+          <div class="bg-gray-50 rounded-xl p-3 text-center">
+            <p class="text-xs text-gray-500 mb-1">All-Time High</p>
+            <p class="text-lg font-bold text-gray-700"
+              x-text="fmtPrice(selectedItem?.max_price, selectedItem?.current_currency)"></p>
+          </div>
+        </div>
+
+        <!-- Stock + alert info -->
+        <div class="flex items-center gap-3 flex-wrap text-sm">
+          <span x-show="selectedItem?.in_stock === true"
+            class="flex items-center gap-1 px-2.5 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+            <span class="w-1.5 h-1.5 bg-green-500 rounded-full"></span> In Stock
+          </span>
+          <span x-show="selectedItem?.in_stock === false"
+            class="flex items-center gap-1 px-2.5 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
+            <span class="w-1.5 h-1.5 bg-red-500 rounded-full"></span> Out of Stock
+          </span>
+          <span x-show="selectedItem?.alert_price" class="text-xs text-gray-500">
+            Alert price: <strong x-text="fmtPrice(selectedItem?.alert_price, selectedItem?.current_currency)"></strong>
+          </span>
+          <span x-show="selectedItem?.price_count > 0" class="text-xs text-gray-400 ml-auto"
+            x-text="selectedItem?.price_count + ' data point' + (selectedItem?.price_count !== 1 ? 's' : '')"></span>
+        </div>
+
+        <!-- Chart -->
+        <div>
+          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Price History</h3>
+          <div x-show="selectedItemPrices.length > 1" class="bg-gray-50 rounded-xl p-3">
+            <canvas id="priceChart" height="160"></canvas>
+          </div>
+          <p x-show="selectedItemPrices.length <= 1" class="text-sm text-gray-400 text-center py-8 bg-gray-50 rounded-xl">
+            Not enough data yet — check back after the next price check.
+          </p>
+        </div>
+
+        <!-- History table -->
+        <div x-show="selectedItemPrices.length > 0">
+          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">All Records</h3>
+          <div class="border border-gray-200 rounded-xl overflow-hidden">
+            <table class="w-full text-xs">
+              <thead class="bg-gray-50 border-b border-gray-100">
+                <tr>
+                  <th class="text-left px-3 py-2 font-semibold text-gray-500">Date</th>
+                  <th class="text-right px-3 py-2 font-semibold text-gray-500">Price</th>
+                  <th class="text-center px-3 py-2 font-semibold text-gray-500">Stock</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <template x-for="p in [...selectedItemPrices].reverse()" :key="p.id">
+                  <tr class="hover:bg-gray-50">
+                    <td class="px-3 py-2 text-gray-600" x-text="fmtDate(p.scraped_at)"></td>
+                    <td class="px-3 py-2 text-right font-medium text-gray-900"
+                      x-text="fmtPrice(p.price, p.currency)"></td>
+                    <td class="px-3 py-2 text-center">
+                      <span x-show="p.in_stock === true" class="text-green-600">✓</span>
+                      <span x-show="p.in_stock === false" class="text-red-500">✗</span>
+                      <span x-show="p.in_stock === null" class="text-gray-300">—</span>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Edit settings section -->
+        <div>
+          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Notification Settings</h3>
+          <div class="bg-gray-50 rounded-xl p-4 space-y-3" x-show="editingItem">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Alert Price ($)</label>
+                <input x-model.number="editingItem.alert_price" type="number" step="0.01" min="0"
+                  class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Drop threshold (%)</label>
+                <input x-model.number="editingItem.price_drop_threshold_pct" type="number" step="1" min="1" max="100"
+                  class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="flex items-center gap-4">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" x-model="editingItem.notify_on_price_drop" class="rounded text-indigo-600" />
+                <span class="text-xs text-gray-700">Price drop</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" x-model="editingItem.notify_on_restock" class="rounded text-indigo-600" />
+                <span class="text-xs text-gray-700">Restock</span>
+              </label>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+              <textarea x-model="editingItem.notes" rows="2"
+                class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button @click="saveItemEdit()" class="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================================================================== -->
+  <!-- MODAL: Settings                                                     -->
+  <!-- ================================================================== -->
+  <div x-show="showSettings" class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    @keydown.escape.window="showSettings = false">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="showSettings = false"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md modal-enter">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-semibold text-gray-900">Settings</h2>
+        <button @click="showSettings = false" class="text-gray-400 hover:text-gray-600 p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 space-y-4">
+        <div class="rounded-xl border border-gray-200 overflow-hidden divide-y divide-gray-100">
+          <div class="flex items-center justify-between px-4 py-3">
+            <div>
+              <p class="text-sm font-medium text-gray-900">Email Notifications</p>
+              <p class="text-xs text-gray-500 mt-0.5" x-text="appSettings.notify_email || 'Not configured'"></p>
+            </div>
+            <span :class="appSettings.email_configured ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'"
+              class="px-2 py-0.5 text-xs font-medium rounded-full"
+              x-text="appSettings.email_configured ? 'Active' : 'Not set'"></span>
+          </div>
+          <div class="flex items-center justify-between px-4 py-3">
+            <div>
+              <p class="text-sm font-medium text-gray-900">Webhook (Discord / Slack)</p>
+              <p class="text-xs text-gray-500 mt-0.5">Configure via WEBHOOK_URL in .env</p>
+            </div>
+            <span :class="appSettings.webhook_configured ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'"
+              class="px-2 py-0.5 text-xs font-medium rounded-full"
+              x-text="appSettings.webhook_configured ? 'Active' : 'Not set'"></span>
+          </div>
+          <div class="flex items-center justify-between px-4 py-3">
+            <div>
+              <p class="text-sm font-medium text-gray-900">Check Interval</p>
+              <p class="text-xs text-gray-500 mt-0.5">Default for new items</p>
+            </div>
+            <span class="text-sm font-semibold text-gray-700"
+              x-text="appSettings.check_interval_hours + 'h'"></span>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-800">
+          Configure notifications by copying <code class="font-mono bg-amber-100 px-1 rounded">.env.example</code>
+          to <code class="font-mono bg-amber-100 px-1 rounded">.env</code> and filling in your credentials.
+        </div>
+
+        <div class="flex justify-between">
+          <button @click="testNotification()"
+            class="px-3 py-2 text-sm font-medium text-indigo-600 border border-indigo-300 rounded-lg hover:bg-indigo-50">
+            Send Test Notification
+          </button>
+          <button @click="showSettings = false"
+            class="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================================================================== -->
+  <!-- ALPINE APP LOGIC                                                    -->
+  <!-- ================================================================== -->
+  <script>
+    function wishlistApp() {
+      return {
+        // ── Data ──────────────────────────────────────────────────────────
+        items: [],
+        notifications: [],
+        unreadCount: 0,
+        appSettings: {},
+
+        // ── UI state ──────────────────────────────────────────────────────
+        loading: true,
+        search: '',
+        filter: 'all',
+        sortBy: 'added',
+        view: 'grid',
+
+        showAddModal: false,
+        showBulkModal: false,
+        showDetailModal: false,
+        showNotifications: false,
+        showSettings: false,
+
+        selectedItem: null,
+        selectedItemPrices: [],
+        editingItem: null,
+        priceChart: null,
+
+        // ── Forms ─────────────────────────────────────────────────────────
+        newItem: { url:'', name:'', notes:'', check_interval_hours:6,
+          notify_on_price_drop:true, notify_on_restock:true,
+          price_drop_threshold_pct:5, alert_price:null },
+        bulkUrls: '',
+        adding: false,
+        bulkAdding: false,
+
+        // ── Lifecycle ─────────────────────────────────────────────────────
+        async init() {
+          await Promise.all([this.loadItems(), this.loadNotifications(), this.loadSettings()]);
+          // Auto-refresh every 30 s
+          setInterval(() => this.loadItems(), 30_000);
+          setInterval(() => this.loadNotifications(), 60_000);
+        },
+
+        // ── Data loaders ──────────────────────────────────────────────────
+        async loadItems() {
+          try {
+            const res = await fetch('/api/items');
+            if (!res.ok) throw new Error(res.statusText);
+            const data = await res.json();
+            // Preserve `checking` state for in-flight items
+            const prev = Object.fromEntries(this.items.map(i => [i.id, i]));
+            this.items = data.map(i => ({ ...i, checking: prev[i.id]?.checking || false }));
+          } catch (e) { console.error('loadItems:', e); }
+          finally { this.loading = false; }
+        },
+
+        async loadNotifications() {
+          try {
+            const res = await fetch('/api/notifications');
+            const data = await res.json();
+            const prevLen = this.notifications.length;
+            this.notifications = data;
+            if (data.length > prevLen && !this.showNotifications)
+              this.unreadCount = data.length - prevLen;
+          } catch (e) { console.error('loadNotifications:', e); }
+        },
+
+        async loadSettings() {
+          try {
+            const res = await fetch('/api/settings');
+            this.appSettings = await res.json();
+          } catch (e) { console.error('loadSettings:', e); }
+        },
+
+        // ── Computed ──────────────────────────────────────────────────────
+        get filteredItems() {
+          let result = [...this.items];
+
+          if (this.search) {
+            const q = this.search.toLowerCase();
+            result = result.filter(i =>
+              (i.name || '').toLowerCase().includes(q) ||
+              i.url.toLowerCase().includes(q)
+            );
+          }
+
+          switch (this.filter) {
+            case 'in_stock':      result = result.filter(i => i.in_stock === true); break;
+            case 'out_of_stock':  result = result.filter(i => i.in_stock === false); break;
+            case 'on_sale':       result = result.filter(i => this.getPriceDropPct(i) > 0); break;
+            case 'never_checked': result = result.filter(i => !i.last_checked); break;
+          }
+
+          switch (this.sortBy) {
+            case 'name':
+              result.sort((a, b) => (a.name || '').localeCompare(b.name || '')); break;
+            case 'price_asc':
+              result.sort((a, b) => (a.current_price ?? 1e9) - (b.current_price ?? 1e9)); break;
+            case 'price_desc':
+              result.sort((a, b) => (b.current_price ?? 0) - (a.current_price ?? 0)); break;
+            case 'price_drop':
+              result.sort((a, b) => this.getPriceDropPct(b) - this.getPriceDropPct(a)); break;
+            case 'last_checked':
+              result.sort((a, b) => new Date(b.last_checked || 0) - new Date(a.last_checked || 0)); break;
+            default: // added — already desc by id from server
+          }
+
+          return result;
+        },
+
+        get onSaleCount() {
+          return this.items.filter(i => this.getPriceDropPct(i) > 0).length;
+        },
+        get inStockCount() { return this.items.filter(i => i.in_stock === true).length; },
+        get outOfStockCount() { return this.items.filter(i => i.in_stock === false).length; },
+
+        // ── Actions ───────────────────────────────────────────────────────
+        async addItem() {
+          if (!this.newItem.url) return;
+          this.adding = true;
+          try {
+            const res = await fetch('/api/items', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(this.newItem),
+            });
+            if (res.status === 409) { alert('This URL is already in your wishlist.'); return; }
+            if (!res.ok) throw new Error(await res.text());
+            const item = await res.json();
+            this.items.unshift({ ...item, checking: false });
+            this.showAddModal = false;
+            this.resetNewItem();
+          } catch (e) { alert('Failed to add item: ' + e.message); }
+          finally { this.adding = false; }
+        },
+
+        resetNewItem() {
+          this.newItem = { url:'', name:'', notes:'', check_interval_hours:6,
+            notify_on_price_drop:true, notify_on_restock:true,
+            price_drop_threshold_pct:5, alert_price:null };
+        },
+
+        async bulkAdd() {
+          const urls = this.bulkUrls.split('\n').map(u => u.trim()).filter(Boolean);
+          if (!urls.length) return;
+          this.bulkAdding = true;
+          try {
+            const res = await fetch('/api/items/bulk', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ urls }),
+            });
+            const r = await res.json();
+            alert(`Done!\n• Added: ${r.added}\n• Skipped (duplicates): ${r.skipped}\n• Errors: ${r.errors.length}`);
+            this.showBulkModal = false;
+            this.bulkUrls = '';
+            await this.loadItems();
+          } catch (e) { alert('Bulk add failed: ' + e.message); }
+          finally { this.bulkAdding = false; }
+        },
+
+        async checkNow(item) {
+          const idx = this.items.findIndex(i => i.id === item.id);
+          if (idx !== -1) this.items[idx].checking = true;
+          try {
+            await fetch(`/api/items/${item.id}/check`, { method: 'POST' });
+            setTimeout(() => this.loadItems(), 4000);
+          } catch (e) { console.error(e); }
+          finally { if (idx !== -1) setTimeout(() => { if (this.items[idx]) this.items[idx].checking = false; }, 4000); }
+        },
+
+        async deleteItem(item) {
+          if (!confirm(`Remove "${item.name || item.url}" from wishlist?`)) return;
+          try {
+            await fetch(`/api/items/${item.id}`, { method: 'DELETE' });
+            this.items = this.items.filter(i => i.id !== item.id);
+            if (this.selectedItem?.id === item.id) this.closeDetail();
+          } catch (e) { alert('Delete failed: ' + e.message); }
+        },
+
+        async openDetail(item) {
+          this.selectedItem = item;
+          this.editingItem = { ...item };
+          this.showDetailModal = true;
+          // Load price history
+          try {
+            const res = await fetch(`/api/items/${item.id}/prices`);
+            this.selectedItemPrices = await res.json();
+          } catch (e) { this.selectedItemPrices = []; }
+          await this.$nextTick();
+          this._renderChart();
+        },
+
+        closeDetail() {
+          this.showDetailModal = false;
+          if (this.priceChart) { this.priceChart.destroy(); this.priceChart = null; }
+          this.selectedItem = null;
+          this.selectedItemPrices = [];
+        },
+
+        async saveItemEdit() {
+          if (!this.editingItem) return;
+          try {
+            const res = await fetch(`/api/items/${this.editingItem.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                notes: this.editingItem.notes,
+                alert_price: this.editingItem.alert_price,
+                notify_on_price_drop: this.editingItem.notify_on_price_drop,
+                notify_on_restock: this.editingItem.notify_on_restock,
+                price_drop_threshold_pct: this.editingItem.price_drop_threshold_pct,
+              }),
+            });
+            if (!res.ok) throw new Error(await res.text());
+            const updated = await res.json();
+            const idx = this.items.findIndex(i => i.id === updated.id);
+            if (idx !== -1) this.items[idx] = { ...updated, checking: false };
+            this.selectedItem = { ...updated };
+            alert('Saved!');
+          } catch (e) { alert('Save failed: ' + e.message); }
+        },
+
+        async testNotification() {
+          try {
+            await fetch('/api/notifications/test', { method: 'POST' });
+            alert('Test notification sent! Check your email / webhook.');
+          } catch (e) { alert('Failed: ' + e.message); }
+        },
+
+        // ── Chart ─────────────────────────────────────────────────────────
+        _renderChart() {
+          const prices = this.selectedItemPrices.filter(p => p.price !== null);
+          if (prices.length < 2) return;
+          const canvas = document.getElementById('priceChart');
+          if (!canvas) return;
+          if (this.priceChart) { this.priceChart.destroy(); }
+
+          const item = this.selectedItem;
+          const labels = prices.map(p => this.fmtDate(p.scraped_at));
+          const data   = prices.map(p => p.price);
+          const minP   = Math.min(...data);
+          const maxP   = Math.max(...data);
+          const pad    = (maxP - minP) * 0.15 || 5;
+
+          this.priceChart = new Chart(canvas, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                data,
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99,102,241,0.07)',
+                borderWidth: 2,
+                pointRadius: 4,
+                pointBackgroundColor: data.map(v =>
+                  v === minP ? '#10b981' : v === maxP ? '#ef4444' : '#6366f1'),
+                tension: 0.3,
+                fill: true,
+              }],
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: { label: ctx => this.fmtPrice(ctx.raw, item?.current_currency) },
+                },
+              },
+              scales: {
+                y: {
+                  min: minP - pad, max: maxP + pad,
+                  ticks: { callback: v => this.fmtPrice(v, item?.current_currency), font: { size: 11 } },
+                  grid: { color: 'rgba(0,0,0,0.05)' },
+                },
+                x: { ticks: { font: { size: 11 } }, grid: { display: false } },
+              },
+            },
+          });
+        },
+
+        // ── Formatters ────────────────────────────────────────────────────
+        fmtPrice(price, currency = 'USD') {
+          if (price === null || price === undefined) return '—';
+          const sym = { USD:'$', EUR:'€', GBP:'£', JPY:'¥', CAD:'CA$', AUD:'A$' };
+          return (sym[currency] || (currency + ' ')) + Number(price).toFixed(2);
+        },
+
+        fmtDate(dateStr) {
+          if (!dateStr) return '—';
+          const d = new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z');
+          return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: '2-digit' })
+               + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        },
+
+        getDomain(url) {
+          try { return new URL(url).hostname.replace(/^www\./, ''); }
+          catch { return url; }
+        },
+
+        timeAgo(dateStr) {
+          if (!dateStr) return '—';
+          const d = new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z');
+          const diff = (Date.now() - d.getTime()) / 1000;
+          if (diff < 60)    return 'just now';
+          if (diff < 3600)  return Math.floor(diff / 60) + 'm ago';
+          if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+          return Math.floor(diff / 86400) + 'd ago';
+        },
+
+        getPriceDropPct(item) {
+          if (!item.current_price || !item.max_price || item.max_price <= item.current_price) return 0;
+          return Math.round((item.max_price - item.current_price) / item.max_price * 100);
+        },
+      };
+    }
+  </script>
+</body>
+</html>
